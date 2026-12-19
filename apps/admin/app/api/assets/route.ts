@@ -20,6 +20,7 @@ export async function POST(request: Request) {
   const assetId = `${Date.now()}-${safeName}`;
   const assetsDir = path.join(CONTENT_ROOT, "assets");
   await fs.mkdir(assetsDir, { recursive: true });
+  // nosemgrep: request-input-to-filesystem-path -- nom assaini par la liste blanche [a-zA-Z0-9._-] (aucun séparateur) et préfixé par Date.now() : aucune traversée possible
   await fs.writeFile(path.join(assetsDir, assetId), Buffer.from(await file.arrayBuffer()));
 
   return NextResponse.json({ assetId }, { status: 201 });
