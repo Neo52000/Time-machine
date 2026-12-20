@@ -8,15 +8,15 @@ Aucune traversée de chemin confirmée : 0 vulnérabilité. Le seul point d'entr
 
 ## Cartographie des entrées
 
-| Entrée | Source du chemin | Contrôle | Verdict |
-| --- | --- | --- | --- |
-| `apps/admin/app/api/assets/route.ts` (POST) | `file.name` d'un formulaire | `replace(/[^a-zA-Z0-9._-]/g, "_")` (aucun `/` ni `\\`), préfixe `${Date.now()}-`, dossier fixe `CONTENT_ROOT/assets` | sûr (`nosemgrep`) |
-| `apps/admin/lib/apiHandlers.ts` (`GET/PUT/DELETE /api/*/[id]`) | `params.id` | sert à chercher un enregistrement dans un tableau JSON ; le fichier lu est `config.file`, constante par collection | sûr |
-| `apps/admin/lib/contentStore.ts` | `config.file`, `CONTENT_ROOT` | constantes serveur ; `TIME_MACHINE_CONTENT_ROOT` est une variable d'environnement (opérateur) | sûr |
-| `apps/web/app/era/[eraId]/*`, `museum/[eraId]` | `params.eraId` | comparé à une liste fermée (`museum.getGallery`), aucun accès fichier ; aucun `fs` dans `apps/web` | sûr |
-| `packages/*` | n/a | aucun import `fs`, `path`, `Deno` (recherche exhaustive) | non exposé |
-| `playwright.config.ts` | chemins du dépôt, `mkdtempSync` | test local | non exposé |
-| `packages/browser-engine/src/url.ts` | `searchParams` | analyse d'URL simulée en mémoire, aucun accès fichier | non exposé |
+| Entrée                                                         | Source du chemin                | Contrôle                                                                                                             | Verdict           |
+| -------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `apps/admin/app/api/assets/route.ts` (POST)                    | `file.name` d'un formulaire     | `replace(/[^a-zA-Z0-9._-]/g, "_")` (aucun `/` ni `\\`), préfixe `${Date.now()}-`, dossier fixe `CONTENT_ROOT/assets` | sûr (`nosemgrep`) |
+| `apps/admin/lib/apiHandlers.ts` (`GET/PUT/DELETE /api/*/[id]`) | `params.id`                     | sert à chercher un enregistrement dans un tableau JSON ; le fichier lu est `config.file`, constante par collection   | sûr               |
+| `apps/admin/lib/contentStore.ts`                               | `config.file`, `CONTENT_ROOT`   | constantes serveur ; `TIME_MACHINE_CONTENT_ROOT` est une variable d'environnement (opérateur)                        | sûr               |
+| `apps/web/app/era/[eraId]/*`, `museum/[eraId]`                 | `params.eraId`                  | comparé à une liste fermée (`museum.getGallery`), aucun accès fichier ; aucun `fs` dans `apps/web`                   | sûr               |
+| `packages/*`                                                   | n/a                             | aucun import `fs`, `path`, `Deno` (recherche exhaustive)                                                             | non exposé        |
+| `playwright.config.ts`                                         | chemins du dépôt, `mkdtempSync` | test local                                                                                                           | non exposé        |
+| `packages/browser-engine/src/url.ts`                           | `searchParams`                  | analyse d'URL simulée en mémoire, aucun accès fichier                                                                | non exposé        |
 
 ## Vulnérabilités confirmées
 
@@ -25,7 +25,6 @@ Aucune traversée de chemin confirmée : 0 vulnérabilité. Le seul point d'entr
 ## Exceptions annotées (`nosemgrep`)
 
 - `apps/admin/app/api/assets/route.ts:23` : `fs.writeFile(path.join(assetsDir, assetId), …)`. Justification : nom assaini par liste blanche `[a-zA-Z0-9._-]` (aucun séparateur) et préfixé par `Date.now()`, donc ni `..` seul ni chemin absolu possibles.
-
 
 ## Prévention ajoutée
 
@@ -38,11 +37,11 @@ Aucune traversée de chemin confirmée : 0 vulnérabilité. Le seul point d'entr
 
 ## Vérifications exécutées
 
-| Commande | Résultat |
-| --- | --- |
-| `semgrep --test --metrics=off --config .semgrep/path-traversal.yml .semgrep/tests/path-traversal.ts` | 2/2 tests passés |
-| `semgrep scan --metrics=off --config=.semgrep/path-traversal.yml --error apps/ packages/` | exit 0, 0 constat (206 fichiers) |
-| Chargement YAML de `.github/workflows/ci.yml` | OK |
+| Commande                                                                                             | Résultat                         |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `semgrep --test --metrics=off --config .semgrep/path-traversal.yml .semgrep/tests/path-traversal.ts` | 2/2 tests passés                 |
+| `semgrep scan --metrics=off --config=.semgrep/path-traversal.yml --error apps/ packages/`            | exit 0, 0 constat (206 fichiers) |
+| Chargement YAML de `.github/workflows/ci.yml`                                                        | OK                               |
 
 Non exécuté : lint, typecheck et tests du dépôt (`node_modules` absent, installation non tentée). Les changements ne touchent aucun code applicatif hors un commentaire.
 
@@ -63,15 +62,15 @@ Correctif (`apps/admin/lib/assetUpload.ts`, branché dans `apps/admin/app/api/as
 
 Avant correctif : tout fichier, de toute taille et de toute extension (`.html`, `.svg`, `.js`), était écrit. Aucun appelant dans le dépôt (vérifié par recherche de `api/assets`), donc aucun usage existant cassé.
 
-| Commande (`apps/admin`) | Résultat |
-| --- | --- |
-| `npx vitest run` | 2 fichiers, 29 tests passés, dont `assetUpload` 18 |
-| `npx eslint .` | 0 erreur |
-| `npx tsc --noEmit` | 0 erreur |
-| `npx next build` | OK |
-| `semgrep --test` (règles maison) | 2/2 |
-| `semgrep scan … --error apps/ packages/` | exit 0 |
-| `npx prettier --check` (fichiers touchés) | OK |
+| Commande (`apps/admin`)                   | Résultat                                           |
+| ----------------------------------------- | -------------------------------------------------- |
+| `npx vitest run`                          | 2 fichiers, 29 tests passés, dont `assetUpload` 18 |
+| `npx eslint .`                            | 0 erreur                                           |
+| `npx tsc --noEmit`                        | 0 erreur                                           |
+| `npx next build`                          | OK                                                 |
+| `semgrep --test` (règles maison)          | 2/2                                                |
+| `semgrep scan … --error apps/ packages/`  | exit 0                                             |
+| `npx prettier --check` (fichiers touchés) | OK                                                 |
 
 ## Risques résiduels propres au dépôt
 
