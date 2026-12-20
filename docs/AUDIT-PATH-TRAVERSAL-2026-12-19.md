@@ -52,7 +52,28 @@ Non exécuté : lint, typecheck et tests du dépôt (`node_modules` absent, inst
 - Règles par motifs : elles couvrent les sources de requête connues (URL, paramètres, corps, formulaire, argv). Une source nouvelle ou indirecte peut leur échapper. Elles ne remplacent ni la revue ni les policies Storage.
 - Audit statique, aucun test dynamique, aucune conclusion « application sécurisée ».
 
+## Lot 3 (20/12/2026) : défense en profondeur sur `POST /api/assets`
+
+Correctif (`apps/admin/lib/assetUpload.ts`, branché dans `apps/admin/app/api/assets/route.ts`) :
+
+- taille : fichier vide refusé (400), au-delà de 20 Mio refusé (413), `Content-Length` déclaré trop grand refusé avant lecture du corps ;
+- type : extension en liste fermée (`png jpg jpeg gif webp avif pdf mp4 webm mp3 ogg wav`), refus 415 sinon. SVG, HTML et scripts exclus (contenu actif) ;
+- nom : même liste blanche `[a-zA-Z0-9._-]` qu'avant, préfixe `Date.now()` conservé ;
+- écriture en `flag: "wx"` : aucun fichier existant écrasé.
+
+Avant correctif : tout fichier, de toute taille et de toute extension (`.html`, `.svg`, `.js`), était écrit. Aucun appelant dans le dépôt (vérifié par recherche de `api/assets`), donc aucun usage existant cassé.
+
+| Commande (`apps/admin`) | Résultat |
+| --- | --- |
+| `npx vitest run` | 2 fichiers, 29 tests passés, dont `assetUpload` 18 |
+| `npx eslint .` | 0 erreur |
+| `npx tsc --noEmit` | 0 erreur |
+| `npx next build` | OK |
+| `semgrep --test` (règles maison) | 2/2 |
+| `semgrep scan … --error apps/ packages/` | exit 0 |
+| `npx prettier --check` (fichiers touchés) | OK |
+
 ## Risques résiduels propres au dépôt
 
-- `POST /api/assets` n'a ni authentification, ni limite de taille, ni liste de types dans le code audité : hors périmètre CWE-22, mais l'admin ne doit pas être exposé sur un réseau non maîtrisé. Décision de l'humain.
-- Le nom conservé peut valoir `..` ou finir par une extension arbitraire (`.html`, `.js`) : pas de traversée (préfixe), mais un contrôle d'extension serait à décider si ces fichiers sont un jour servis.
+- `POST /api/assets` n'a toujours **aucune authentification** : l'admin ne doit pas être exposé sur un réseau non maîtrisé. Ajouter une authentification est une décision de l'humain.
+- Contrôle de type par extension seulement (pas de lecture des octets magiques) : un fichier mal nommé reste écrit, sans exécution côté serveur.
